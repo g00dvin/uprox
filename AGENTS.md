@@ -1,30 +1,51 @@
 # uprox
 
-Single-file Go UDP proxy that forwards IPv4 traffic to an IPv6 upstream.
+Multi-instance UDP/TCP proxy supporting IPv4 and IPv6, configured via YAML.
 
 ## Build & Run
 
 ```
-go build -o uprox .
-go run main.go -l 0.0.0.0:9000 -t [::1]:9000 -timeout 60s
+make binary
+./uprox -config config.yaml
 ```
 
-No Makefile, no test suite, no lint/typecheck config. Standard `go build` and `go vet` are the only verification commands.
+Or directly: `go build -o uprox . && ./uprox -config /path/to/config.yaml`
+
+## Config
+
+YAML format (see `config.yaml` for an example). Required per instance: `name`, `listen`, `target`. Proto defaults to `udp`, timeout defaults to `60s`, log_level defaults to `info`.
+
+## Testing
+
+```
+go test -v ./...
+```
+
+No lint or typecheck config. `go build` and `go vet` for verification.
+
+## Makefile
+
+- `make binary` — build the binary
+- `make install` — build, copy to /opt/uprox, install systemd service
+- `make uninstall` — stop service, remove files
 
 ## Architecture
 
-- `main.go` is the entire application — no sub-packages.
-- Sharded client map (64 shards, FNV hash) with double-checked locking for session creation.
-- Each client session spawns a `reverseRelay` goroutine; a `reaper` goroutine sweeps expired sessions every 30s.
-- `addrKey` is a fixed 6-byte struct (2-byte port + 4-byte IPv4) used as a zero-alloc map key.
-- Buffer pool via `sync.Pool`; all packet I/O reuses pooled buffers.
+- `main.go` — entry point: parse config, set up slog, launch instances, block on signal
+- `config.go` — Config/InstanceConfig structs, YAML parsing, validation, address resolution
+- `proxy_udp.go` — UDP proxy: sharded client map (64 shards, FNV hash), reverseRelay, reaper
+- `proxy_tcp.go` — TCP proxy: Accept→Dial→bidirectional io.Copy per connection
+- UDP `addrKey` supports both IPv4 (4-byte IP) and IPv6 (16-byte IP) as a value-type map key
+- Buffer pool via `sync.Pool`; all UDP packet I/O reuses pooled buffers
+- Logging: `log/slog` with configurable level per config file
+- Single process, one goroutine per instance
 
 ## Constraints
 
-- IPv4 listen only (`udp4`); IPv6 upstream only (`udp6`). IPv6 listen or IPv4 upstream is not supported.
-- `numShards` must be a power of 2 (masked by `& (numShards - 1)`).
-- No tests exist. Add `*_test.go` next to `main.go` if writing tests.
+- `numShards` must be a power of 2.
+- `-config` flag is required. No CLI flags for listen/target/timeout — everything is in YAML.
+- Config validation is at startup; failures are fatal.
 
 ## Deployment
 
-`uprox.service` is a systemd unit deploying to `/opt/uprox/uprox` with `LimitNOFILE=65535`.
+`uprox.service` deploys to `/opt/uprox/uprox` with `LimitNOFILE=65535`. Config at `/etc/uprox/config.yaml`.
