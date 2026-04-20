@@ -1,11 +1,11 @@
 [Unit]
-Description=uprox UDP IPv4-to-IPv6 proxy
+Description=uprox multi-protocol proxy
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/opt/uprox/uprox -l 72.56.14.230:59001 -t [2a13:7c00:6:32:f816:3eff:fe83:bd0e]:9001
+ExecStart=/opt/uprox/uprox -config /etc/uprox/config.yaml
 Restart=on-failure
 RestartSec=3
 

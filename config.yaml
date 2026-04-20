@@ -1,0 +1,15 @@
+log_level: info
+
+instances:
+  - name: web-udp
+    proto: udp
+    listen: "0.0.0.0:9000"
+    target: "[::1]:9000"
+    timeout: 60s
+
+  # Example TCP instance:
+  # - name: dns-tcp
+  #   proto: tcp
+  #   listen: "0.0.0.0:5353"
+  #   target: "9.9.9.9:53"
+  #   timeout: 60s
