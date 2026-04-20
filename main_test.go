@@ -78,6 +78,8 @@ func TestParseConfigErrors(t *testing.T) {
 		{"missing listen", `instances: [{name: x, target: "127.0.0.1:9001"}]`},
 		{"missing target", `instances: [{name: x, listen: "0.0.0.0:9000"}]`},
 		{"bad proto", `instances: [{name: x, proto: icmp, listen: "0.0.0.0:9000", target: "127.0.0.1:9001"}]`},
+		{"duplicate name", `instances: [{name: x, listen: "0.0.0.0:9000", target: "127.0.0.1:9001"}, {name: x, listen: "0.0.0.0:9001", target: "127.0.0.1:9002"}]`},
+		{"bad log level", `log_level: verbose` + "\n" + `instances: [{name: x, listen: "0.0.0.0:9000", target: "127.0.0.1:9001"}]`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -110,5 +112,45 @@ func TestResolveAddrIPv6(t *testing.T) {
 	}
 	if network != "udp6" {
 		t.Errorf("network = %q, want udp6", network)
+	}
+}
+
+func TestResolveAddrTCPv4(t *testing.T) {
+	network, _, err := resolveTCPAddr("192.168.1.1:9000", "tcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if network != "tcp4" {
+		t.Errorf("network = %q, want tcp4", network)
+	}
+}
+
+func TestResolveAddrTCPv6(t *testing.T) {
+	network, _, err := resolveTCPAddr("[::1]:9000", "tcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if network != "tcp6" {
+		t.Errorf("network = %q, want tcp6", network)
+	}
+}
+
+func TestParseConfigDefaultProto(t *testing.T) {
+	content := []byte(`
+instances:
+  - name: x
+    listen: "0.0.0.0:9000"
+    target: "127.0.0.1:9001"
+`)
+	path := t.TempDir() + "/config.yaml"
+	if err := os.WriteFile(path, content, 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := parseConfig(path)
+	if err != nil {
+		t.Fatalf("parseConfig: %v", err)
+	}
+	if cfg.Instances[0].Proto != "udp" {
+		t.Errorf("proto = %q, want udp", cfg.Instances[0].Proto)
 	}
 }
