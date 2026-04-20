@@ -1,0 +1,22 @@
+[Unit]
+Description=uprox UDP IPv4-to-IPv6 proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/opt/uprox/uprox -l 72.56.14.230:59001 -t [2a13:7c00:6:32:f816:3eff:fe83:bd0e]:9001
+Restart=on-failure
+RestartSec=3
+
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryDenyWriteExecute=yes
+
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
