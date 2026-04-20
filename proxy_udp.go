@@ -211,6 +211,7 @@ func udpReaper(shards []udpShard, timeoutNanos int64, logger *slog.Logger) {
 				if now-c.lastSeen.Load() > timeoutNanos {
 					toClose = append(toClose, c.upstream)
 					delete(sh.clients, k)
+					logger.Debug("reaped UDP session", "shard", i)
 				}
 			}
 			sh.mu.Unlock()
